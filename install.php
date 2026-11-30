@@ -14,7 +14,7 @@ $errors = [];
 $checks = [
     'PHP 8.1 or newer' => version_compare(PHP_VERSION, '8.1.0', '>='),
     'PDO SQLite or MySQL' => extension_loaded('pdo_sqlite') || extension_loaded('pdo_mysql'),
-    'Sodium (encryption)' => function_exists('sodium_crypto_secretbox'),
+    'Encryption (Sodium or OpenSSL)' => crypto_available(),
     'mbstring' => extension_loaded('mbstring'),
     'storage/ folder writable' => is_writable(STORAGE_DIR),
 ];
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !in_array(false, $checks, true)) {
 
     if (!$errors) {
         $cfg = [
-            'app_key' => base64_encode(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)),
+            'app_key' => base64_encode(random_bytes(32)),
             'db' => $db,
             'installed_at' => date('c'),
         ];
