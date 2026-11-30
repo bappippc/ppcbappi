@@ -16,8 +16,8 @@ if (is_post()) {
             flash('error', 'Current password is wrong.');
             redirect(url('profile'));
         }
-        if (strlen($new) < 10 || !preg_match('/[A-Za-z]/', $new) || !preg_match('/\d/', $new)) {
-            flash('error', 'New password must be at least 10 characters and contain letters and numbers.');
+        if (strlen($new) < 8) {
+            flash('error', 'New password must be at least 8 characters.');
             redirect(url('profile'));
         }
         if ($new !== $new2) {
@@ -48,10 +48,10 @@ if (is_post()) {
         <h3><?= $me['must_change_password'] ? 'Set a new password (required)' : 'Change password' ?></h3>
         <label>Current password<input type="password" name="current_password" autocomplete="current-password" <?= $me['must_change_password'] ? 'required' : '' ?>></label>
         <div class="grid-2">
-            <label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="10" <?= $me['must_change_password'] ? 'required' : '' ?>></label>
-            <label>Repeat new password<input type="password" name="new_password2" autocomplete="new-password" minlength="10" <?= $me['must_change_password'] ? 'required' : '' ?>></label>
+            <label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="8" <?= $me['must_change_password'] ? 'required' : '' ?>></label>
+            <label>Repeat new password<input type="password" name="new_password2" autocomplete="new-password" minlength="8" <?= $me['must_change_password'] ? 'required' : '' ?>></label>
         </div>
-        <p class="muted small">At least 10 characters with letters and numbers.</p>
+        <p class="muted small">At least 8 characters.</p>
         <div><button class="btn btn-primary">Save</button></div>
     </form>
 </div>
