@@ -1,0 +1,10 @@
+*
+!.gitignore
+!.htaccess
+!index.html
+!uploads/
+!tmp/
+uploads/*
+!uploads/.gitkeep
+tmp/*
+!tmp/.gitkeep

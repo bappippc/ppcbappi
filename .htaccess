@@ -1,0 +1,26 @@
+# GrowthUper CRM
+Options -Indexes
+DirectoryIndex index.php
+
+# Block direct access to app code, data and dotfiles
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(app|storage)(/|$) - [F,L]
+    RewriteRule (^|/)\.(?!well-known) - [F,L]
+    RewriteRule \.(md|sqlite|sqlite-wal|sqlite-shm|log|sh|lock)$ - [F,L,NC]
+</IfModule>
+
+<FilesMatch "\.(md|sqlite|log|lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "same-origin"
+</IfModule>
