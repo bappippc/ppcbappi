@@ -9,7 +9,7 @@
   const R = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   R.setPixelRatio(1); R.setSize(W, H, false);
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
-  R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.98;
   R.autoClear = false;
   const cam = new T.PerspectiveCamera(38, W / H, 0.5, 900);
   const scene = new T.Scene();
@@ -51,9 +51,9 @@
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), bgMat); quad.frustumCulled = false; bgScene.add(quad);
 
   // ---- light
-  const sun = new T.DirectionalLight(0xffe6c4, 4.6); sun.position.set(40, 46, 30); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06;
-  const hemi = new T.HemisphereLight(0xbfd8f5, 0x6d6252, 0.55);
+  const sun = new T.DirectionalLight(0xffe9cf, 3.3); sun.position.set(30, 58, 30); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 }); sun.shadow.bias = -0.0008; sun.shadow.radius = 5; sun.shadow.normalBias = 0.06;
+  const hemi = new T.HemisphereLight(0xdfe4e6, 0x9a8a72, 0.95);
   scene.add(sun, hemi);
   const lamp = new T.PointLight(0xffdca8, 0, 40, 1.2); lamp.position.set(2, 3.6, 7); scene.add(lamp);
 
@@ -214,6 +214,10 @@
   // ---- glowing rings (measure the belly)
   const rings = []; for (let i = 0; i < 4; i++) { const g = new T.Group(); for (const [w, o] of [[0.09, 1], [0.24, 0.32], [0.55, 0.12]]) { const m = new T.Mesh(new T.TorusGeometry(1, w / 5, 10, 120), new T.MeshBasicMaterial({ color: w < 0.1 ? 0xffd08a : 0xff6b1a, transparent: true, opacity: o, blending: w < 0.1 ? T.NormalBlending : T.AdditiveBlending, depthWrite: false, toneMapped: false })); m.userData.o = o; g.add(m); } g.rotation.y = PI / 2; scene.add(g); rings.push(g); }
 
+  // ---- wind: white streaks that slide past the hull
+  const wind = [], wr = seeded(41), wmat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }); for (let i = 0; i < 90; i++) { const o = new T.Mesh(new T.CapsuleGeometry(0.035 + wr() * 0.035, 1.6 + wr() * 3.4, 3, 6), wmat); o.rotation.z = PI / 2; o.userData = { a: wr() * 2 * PI, d: 0.35 + wr() * 3.2, p: wr(), v: 0.8 + wr() * 0.5 }; scene.add(o); wind.push(o); }
+  function blow(t, on) { for (const o of wind) { o.visible = on; if (!on) continue; const d = o.userData, x = 30 - 62 * ((d.p + t * d.v) % 1), L = lobes(clamp(x, -22.5, 21.5)), [q, yc] = radial(L, d.a), f = x > 21.5 ? 0.4 : 1; o.position.set(x, yc + (q * f + d.d) * Math.sin(d.a) + plane.position.y, (q * f + d.d) * Math.cos(d.a)); } }
+
   // ---- scan view materials
   const fres = (c, p, a, base) => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color(c) }, sweep: { value: 99 } },
     vertexShader: 'varying vec3 n,v; varying float wx; void main(){ vec4 m=modelViewMatrix*vec4(position,1.); wx=(modelMatrix*vec4(position,1.)).x; n=normalize(normalMatrix*normal); v=normalize(-m.xyz); gl_Position=projectionMatrix*m; }',
@@ -232,35 +236,37 @@
     const v = (u, w, f) => { const a = u * f, b = w * f, i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, e = p * p * (3 - 2 * p), h = q * q * (3 - 2 * q), k = (m, n) => g[(((n % f) + f) % f) % G * G + (((m % f) + f) % f) % G]; return lerp(lerp(k(i, j), k(i + 1, j), e), lerp(k(i, j + 1), k(i + 1, j + 1), e), h); };
     for (let j = 0; j < Z; j++) for (let i = 0; i < Z; i++) { const u = i / Z, w = j / Z; let f = 0; [[4, .34], [9, .24], [21, .18], [52, .13], [128, .11]].forEach(([q, a]) => { f += a * v(u, w, q); }); const o = fn(f, g[(i * 7 + j * 131) % (G * G)]), k = (j * Z + i) * 4; im.data[k] = o[0]; im.data[k + 1] = o[1]; im.data[k + 2] = o[2]; im.data[k + 3] = 255; }
     x.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return [t, c]; }
-  { const [t] = noiseTex(1024, 11, (f, n) => { const k = clamp((f - 0.28) * 2.2), g = (n - 0.5) * 26; return [lerp(104, 172, k) + g, lerp(95, 156, k) + g, lerp(83, 134, k) + g]; }); t.colorSpace = T.SRGBColorSpace; t.repeat.set(14, 14);
+  { const [t] = noiseTex(1024, 11, (f, n) => { const k = clamp((f - 0.28) * 2.2), g = (n - 0.5) * 26; return [lerp(112, 178, k) + g * 0.7, lerp(97, 152, k) + g * 0.7, lerp(80, 124, k) + g * 0.7]; }); t.colorSpace = T.SRGBColorSpace; t.repeat.set(14, 14);
     const [tb] = noiseTex(512, 5, (f, n) => { const g = 90 + f * 90 + n * 60; return [g, g, g]; }); tb.repeat.set(90, 90);
     const g = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshStandardMaterial({ map: t, bumpMap: tb, bumpScale: 2.2, roughness: 0.96, envMapIntensity: 0.5 })); g.rotation.x = -PI / 2; g.position.y = -7; g.receiveShadow = true; apron.add(g);
     const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'), rnd = seeded(31), m = (v) => (v + 80) / 160 * 2048;
-    for (let i = 0; i < 70; i++) { const px = rnd() * 2048, py = rnd() * 2048, q = 14 + rnd() * 90, gr = x.createRadialGradient(px, py, 0, px, py, q); gr.addColorStop(0, `rgba(38,32,26,${0.12 + rnd() * 0.25})`); gr.addColorStop(1, 'rgba(38,32,26,0)'); x.fillStyle = gr; x.fillRect(px - q, py - q, 2 * q, 2 * q); }
-    x.lineCap = 'butt'; for (let i = 0; i < 16; i++) { const y = m(-6 + rnd() * 34), h = (rnd() - 0.5) * 260; for (const o of [0, 26]) { x.strokeStyle = `rgba(30,27,24,${0.12 + rnd() * 0.16})`; x.lineWidth = 7; x.beginPath(); x.moveTo(0, y + o); x.bezierCurveTo(700, y + o + h, 1300, y + o - h, 2048, y + o + h * 0.4); x.stroke(); } }
+    for (let i = 0; i < 70; i++) { const px = rnd() * 2048, py = rnd() * 2048, q = 14 + rnd() * 90, gr = x.createRadialGradient(px, py, 0, px, py, q); gr.addColorStop(0, `rgba(38,32,26,${0.08 + rnd() * 0.16})`); gr.addColorStop(1, 'rgba(38,32,26,0)'); x.fillStyle = gr; x.fillRect(px - q, py - q, 2 * q, 2 * q); }
+    x.lineCap = 'butt'; for (let i = 0; i < 16; i++) { const y = m(-6 + rnd() * 34), h = (rnd() - 0.5) * 260; for (const o of [0, 26]) { x.strokeStyle = `rgba(52,42,32,${0.05 + rnd() * 0.07})`; x.lineWidth = 9; x.beginPath(); x.moveTo(0, y + o); x.bezierCurveTo(700, y + o + h, 1300, y + o - h, 2048, y + o + h * 0.4); x.stroke(); } }
     x.strokeStyle = 'rgba(236,232,220,.82)'; x.lineWidth = 8; x.beginPath(); x.arc(m(10), m(4), 330, 0, 7); x.stroke(); x.lineWidth = 5; x.beginPath(); x.arc(m(10), m(4), 300, 0, 7); x.stroke();
-    x.strokeStyle = 'rgba(238,176,38,.92)'; x.lineWidth = 9; x.beginPath(); x.moveTo(0, m(0)); x.lineTo(2048, m(0)); x.stroke(); x.beginPath(); x.moveTo(m(23), m(0)); x.lineTo(m(23), 2048); x.stroke();
+    x.strokeStyle = 'rgba(226,172,62,.62)'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, m(0)); x.lineTo(2048, m(0)); x.stroke(); x.beginPath(); x.moveTo(m(23), m(0)); x.lineTo(m(23), 2048); x.stroke();
     x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 5200; i++) { x.fillStyle = `rgba(0,0,0,${rnd() * 0.75})`; x.fillRect(rnd() * 2048, rnd() * 2048, 1 + rnd() * 8, 1 + rnd() * 5); }
     const dt = new T.CanvasTexture(c); dt.colorSpace = T.SRGBColorSpace; dt.anisotropy = 8; const d = new T.Mesh(new T.PlaneGeometry(160, 160), new T.MeshStandardMaterial({ map: dt, transparent: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4 })); d.rotation.x = -PI / 2; d.position.y = -6.96; d.receiveShadow = true; apron.add(d);
     const rs = seeded(77), sg = new T.InstancedMesh(new T.IcosahedronGeometry(0.16, 0), new T.MeshStandardMaterial({ color: 0x7c7060, roughness: 1 }), 420), mm = new T.Matrix4(), qq = new T.Quaternion(); for (let i = 0; i < 420; i++) { const k = 0.4 + rs() * 1.5; mm.compose(new T.Vector3(-45 + rs() * 100, -6.97, -28 + rs() * 72), qq.setFromEuler(new T.Euler(rs() * 6, rs() * 6, 0)), new T.Vector3(k, k * 0.6, k)); sg.setMatrixAt(i, mm); } sg.castShadow = true; apron.add(sg);
-    const hg = new T.PlaneGeometry(900, 60, 140, 10), hp = hg.attributes.position, hr = seeded(9), hs = Array.from({ length: 24 }, hr); for (let i = 0; i < hp.count; i++) { const u = (hp.getX(i) + 450) / 900 * 22, q = Math.floor(u), f = u - q, e = f * f * (3 - 2 * f), k = (hp.getY(i) + 30) / 60; hp.setXYZ(i, hp.getX(i), k * (16 + 34 * lerp(hs[q], hs[q + 1], e) + 3 * Math.sin(u * 5)), -k * 70 - 6 * Math.sin(u * 7) * k); } hg.computeVertexNormals();
-    const hill = new T.Mesh(hg, new T.MeshStandardMaterial({ color: 0x8a7b62, roughness: 1, side: T.DoubleSide })); hill.position.set(0, -7, -150); apron.add(hill); }
+    const [rk] = noiseTex(1024, 19, (f, n) => { const k = clamp((f - 0.25) * 2.1), g = (n - 0.5) * 18; return [lerp(98, 168, k) + g, lerp(82, 142, k) + g, lerp(68, 118, k) + g]; }); rk.colorSpace = T.SRGBColorSpace; rk.repeat.set(7, 2); const [rb] = noiseTex(1024, 23, (f) => [f * 255, f * 255, f * 255]); rb.repeat.set(7, 2);
+    const hg = new T.PlaneGeometry(700, 170, 220, 60), hp = hg.attributes.position, hr = seeded(9), hs = Array.from({ length: 64 * 64 }, hr); const vn = (u, w) => { const i = Math.floor(u), j = Math.floor(w), p = u - i, q = w - j, e = p * p * (3 - 2 * p), h = q * q * (3 - 2 * q), k = (m, n) => hs[(n & 63) * 64 + (m & 63)]; return lerp(lerp(k(i, j), k(i + 1, j), e), lerp(k(i, j + 1), k(i + 1, j + 1), e), h); };
+    for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), k = (hp.getY(i) + 85) / 170, u = x / 34 + 12, w = k * 5 + 3, n = vn(u, w) + 0.5 * vn(u * 2.3, w * 2.3) + 0.25 * vn(u * 5, w * 5); hp.setXYZ(i, x + 10 * n, k * 118 + 9 * n * k, -k * 95 + 22 * n * (0.25 + k) + Math.max(0, Math.abs(x) - 95) * 0.95); } hg.computeVertexNormals();
+    const hill = new T.Mesh(hg, new T.MeshStandardMaterial({ map: rk, bumpMap: rb, bumpScale: 9, roughness: 1, envMapIntensity: 0.5, side: T.DoubleSide })); hill.position.set(0, -8, -118); apron.add(hill); }
   function ribbed(v) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = v ? x.createLinearGradient(0, 0, 0, 64) : x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, '#222'); g.addColorStop(0.5, '#eee'); g.addColorStop(1, '#222'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(v ? 1 : 10, v ? 46 : 1); t.anisotropy = 8; return t; }
   // small side door, cart, crew, hangars
   const hatch = mesh(loft(-9.6, -7.9, -0.28, 0.42, 0.05, 6, 8), dark, plane, false);
   const paint = (c, o = {}) => M(Object.assign({ color: c, roughness: 0.7 }, o));
   const box = (w, h, d, x, y, z, m, par) => { const o = mesh(new T.BoxGeometry(w, h, d), m, par); o.position.set(x, y, z); return o; };
-  const yel = paint(0xf0b31c), steel = paint(0x596572), wall = paint(0xb3a27c, { bumpMap: ribbed(0), bumpScale: 5 }), roof = paint(0x55695a, { bumpMap: ribbed(1), bumpScale: 6, roughness: 0.55, metalness: 0.35 }), door2 = paint(0x3f4a57, { bumpMap: ribbed(0), bumpScale: 5, metalness: 0.3 }), glass = paint(0x1b2a3a, { roughness: 0.2 });
+  const yel = paint(0xf0b31c), steel = paint(0x596572), wall = paint(0xb3a27c, { bumpMap: ribbed(0), bumpScale: 5 }), roof = paint(0x66796a, { bumpMap: ribbed(1), bumpScale: 6, roughness: 0.55, metalness: 0.35 }), door2 = paint(0x3f4a57, { bumpMap: ribbed(0), bumpScale: 5, metalness: 0.3 }), glass = paint(0x1b2a3a, { roughness: 0.2 });
   const cart = new T.Group(); scene.add(cart);
   const bed = box(11, 0.5, 4.8, 1.6, 0, 0, yel, cart), posts = []; for (const x of [-2, 5]) for (const z of [-1.4, 1.4]) posts.push(box(0.5, 1, 0.5, x, 0, z, steel, cart));
   box(11.6, 0.8, 5, 1.6, -5.9, 0, steel, cart); for (const x of [-3, 1.6, 6.2]) for (const z of [-2.3, 2.3]) { const w = mesh(new T.CylinderGeometry(0.65, 0.65, 0.5, 22), tyre, cart); w.rotation.x = PI / 2; w.position.set(x, -6.35, z); }
   // ---- jointed soldiers: real proportions, 1.85 tall, posed from t
-  const cloth = (() => { const [t] = noiseTex(256, 3, (f, n) => { const q = f > 0.56 ? [84, 92, 52] : f > 0.47 ? [112, 116, 70] : f > 0.4 ? [70, 72, 44] : [128, 122, 84]; return q.map((v) => v + (n - 0.5) * 22); }); t.colorSpace = T.SRGBColorSpace; t.repeat.set(1.5, 1.5); return M({ map: t, roughness: 0.95, metalness: 0, envMapIntensity: 0.5 }); })();
-  const webb = paint(0x4d5233, { roughness: 0.95, metalness: 0 }), helm = paint(0x565d3a, { roughness: 0.75, metalness: 0 }), flesh = paint(0xb67f5a, { roughness: 0.65, metalness: 0 }), boot = paint(0x2b231b, { roughness: 0.7, metalness: 0 });
+  const cloth = (() => { const [t] = noiseTex(256, 3, (f, n) => { const q = f > 0.57 ? [108, 112, 74] : f > 0.47 ? [168, 164, 122] : f > 0.41 ? [92, 92, 62] : [186, 178, 138]; return q.map((v) => v + (n - 0.5) * 22); }); t.colorSpace = T.SRGBColorSpace; t.repeat.set(3, 3); return M({ map: t, roughness: 0.95, metalness: 0, envMapIntensity: 0.5 }); })();
+  const webb = paint(0x4b5a38, { roughness: 0.95, metalness: 0 }), helm = paint(0x5d6844, { roughness: 0.75, metalness: 0 }), flesh = paint(0xb67f5a, { roughness: 0.65, metalness: 0 }), boot = paint(0x6b452c, { roughness: 0.7, metalness: 0 });
   const PG = { torso: new T.CapsuleGeometry(0.17, 0.26, 6, 16), hip: new T.CapsuleGeometry(0.145, 0.08, 6, 14), uarm: new T.CapsuleGeometry(0.058, 0.2, 5, 10), farm: new T.CapsuleGeometry(0.048, 0.18, 5, 10), thigh: new T.CapsuleGeometry(0.088, 0.28, 5, 12), shin: new T.CapsuleGeometry(0.066, 0.28, 5, 12), head: new T.SphereGeometry(0.105, 18, 14), helm: new T.SphereGeometry(0.142, 20, 12, 0, 2 * PI, 0, PI * 0.56), rim: new T.TorusGeometry(0.139, 0.012, 6, 24), hand: new T.SphereGeometry(0.052, 10, 8), nose: new T.SphereGeometry(0.02, 8, 6), neck: new T.CylinderGeometry(0.05, 0.06, 0.1, 10), belt: new T.CylinderGeometry(0.172, 0.168, 0.06, 18), pack: new T.BoxGeometry(0.17, 0.42, 0.34, 2, 2, 2), pocket: new T.BoxGeometry(0.07, 0.13, 0.12), boot: new T.CapsuleGeometry(0.058, 0.15, 5, 10), roll: new T.CapsuleGeometry(0.07, 0.3, 5, 10) };
   const crew = [];
   function person(x, z, face, pose, seed) {
-    const g = new T.Group(), J = {}; apron.add(g); g.scale.setScalar(1.12);
+    const g = new T.Group(), J = {}; apron.add(g); g.scale.setScalar(1.3);
     const jt = (n, par, px, py, pz) => { const o = new T.Group(); o.position.set(px, py, pz); par.add(o); J[n] = o; return o; };
     const put = (geo, m, par, px, py, pz, sx = 1, sy = 1, sz = 1) => { const o = mesh(geo, m, par); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); return o; };
     const hip = jt('hip', g, 0, 0.96, 0); put(PG.hip, cloth, hip, 0, 0, 0, 0.9, 1, 1.12); put(PG.belt, webb, hip, 0, 0.12, 0, 0.92, 1, 1.12);
@@ -284,16 +290,20 @@
         if (c.pose === 'hips') { J.shR.rotation.x = -0.75; J.elR.rotation.x = 1.75; J.shL.rotation.x = 0.75; J.elL.rotation.x = -1.75; J.elR.rotation.z = J.elL.rotation.z = 0; J.head.rotation.z = 0.3; } }
       c.g.position.set(x, -7 + 0.03 + bob, z); c.g.rotation.y = -c.face; } }
   // [x, z, facing (0 = towards the nose, PI/2 = towards the camera side), pose]
-  [[29, 7.5, -2.4, 'signal'], [24.6, 9.2, -2.2, 'point'], [22.5, 10.6, -1.9, 'hips'], [19.5, 12.2, 0.15, 'walk'], [18.2, 13.4, 0.15, 'walk'], [16.9, 12.2, 0.15, 'walk'], [15.6, 13.4, 0.15, 'walk'], [14.3, 12.2, 0.15, 'walk'], [13.0, 13.4, 0.15, 'walk'], [8, 17.6, -1.5, 'point'], [6.4, 18.4, -1.3, 'hips'], [-2.6, 17.5, -2.2, 'point'], [-3.9, 18.4, -2.0, 'stand'], [-15, 8, -0.6, 'signal'], [31, -6, 2.6, 'stand'], [32.5, -7, 2.7, 'hips']].forEach((q, i) => person(...q, i * 1.7));
+  const squad = [[29.5, 6.5, -2.4, 'signal'], [27.5, 9.4, -2.3, 'point']]; for (let q = 0; q < 4; q++) for (let k = 0; k < 4; k++) squad.push([19 - k * 2.5 + q * 0.5, 16.5 + q * 2.5, -1.35, q === 0 && k === 1 ? 'point' : k === 3 && q === 1 ? 'hips' : 'stand']);
+  for (let k = 0; k < 4; k++) squad.push([-3 - k * 2.2, 21 + (k % 2) * 1.6, 0.05, 'walk']); squad.push([-16, 8, -0.6, 'signal']);
+  squad.forEach((q, i) => person(...q, i * 1.7));
   for (const [x, z] of [[-34, -62], [6, -62], [46, -62], [-74, -62]]) { const g = new T.Group(); g.position.set(x, -7, z); apron.add(g);
     const c = mesh(new T.CylinderGeometry(17, 17, 40, 40, 1, false, 0, PI), roof, g); c.rotation.set(PI / 2, 0, PI / 2, 'YXZ'); c.rotation.set(0, 0, 0); c.geometry.rotateZ(0); c.geometry.rotateX(PI / 2); c.geometry.computeBoundingBox();
     const bb = c.geometry.boundingBox; if (bb.min.y < -1) c.geometry.rotateZ(bb.max.y < 1 ? PI : (bb.min.x > -1 ? PI / 2 : -PI / 2)); 
     for (let k = 0; k < 6; k++) { const a = mesh(new T.TorusGeometry(17.1, 0.22, 8, 40, PI), wall, g); a.position.z = 20 - k * 8; }
     const f = mesh(new T.CircleGeometry(16.9, 40, 0, PI), wall, g); f.position.z = 20.05;
-    for (let k = 0; k < 6; k++) box(3.6, 10, 0.3, -9.5 + k * 3.8, 5, 20.2, door2, g); box(24, 1, 0.5, 0, 10.6, 20.3, yel, g); }
-  for (const [x, z] of [[-16, -30], [26, -33], [50, -26]]) { const g = new T.Group(); g.position.set(x, -7, z); apron.add(g); box(5, 1.5, 2.4, 0, 1.3, 0, yel, g); box(1.8, 1.4, 2.2, 1.4, 2.7, 0, glass, g); box(2, 0.2, 2.4, 1.4, 3.5, 0, yel, g); for (const a of [-1.5, 1.5]) for (const b of [-1.2, 1.2]) { const w = mesh(new T.CylinderGeometry(0.55, 0.55, 0.4, 18), tyre, g); w.rotation.x = PI / 2; w.position.set(a, 0.55, b); const hb = mesh(new T.CylinderGeometry(0.26, 0.26, 0.44, 14), white, g); hb.rotation.x = PI / 2; hb.position.copy(w.position); } box(0.2, 0.35, 2.5, 2.6, 0.8, 0, steel, g); box(5.1, 0.12, 2.5, 0, 0.62, 0, steel, g); for (const b of [-0.8, 0.8]) box(0.08, 0.28, 0.4, 2.54, 1.5, b, white, g); for (let q = 0; q < 4; q++) box(0.08, 0.7, 2.3, -2.3 + q * 0.75, 2.4, 0, steel, g); box(2.4, 0.08, 2.3, -1.2, 2.75, 0, steel, g); }
-  for (const x of [-26, 14, 56]) { const o = mesh(new T.CylinderGeometry(0.2, 0.3, 20, 10), steel, apron); o.position.set(x, 3, -38); box(4, 0.5, 0.8, x, 13, -38, white, apron); }
-  const fogG = new T.Fog(0xd8dcd8, 110, 430);
+    for (let k = 0; k < 6; k++) box(3.6, 10, 0.3, -9.5 + k * 3.8, 5, 20.2, door2, g); box(23.4, 0.5, 0.5, 0, 10.3, 20.3, steel, g); box(22, 0.9, 0.12, 0, 8.3, 20.42, glass, g); for (const q of [3.4, 6.2]) box(22, 0.16, 0.14, 0, q, 20.42, steel, g);
+    for (let k = 0; k < 7; k++) box(9.5, 0.26, 0.4, 0, 11.7 + k * 0.52, 20.2, door2, g);
+    for (const q of [-12.6, 12.6]) for (let k = 0; k < 8; k++) box(0.7, 0.42, 0.7, q, 0.21 + k * 0.42, 21, k % 2 ? black : yel, g); }
+  for (const [x, z] of [[-16, -30], [26, -33], [50, -26], [2, -34], [-34, -27]]) { const g = new T.Group(); g.position.set(x, -7, z); apron.add(g); box(5, 1.5, 2.4, 0, 1.3, 0, yel, g); box(1.8, 1.4, 2.2, 1.4, 2.7, 0, glass, g); box(2, 0.2, 2.4, 1.4, 3.5, 0, yel, g); for (const a of [-1.5, 1.5]) for (const b of [-1.2, 1.2]) { const w = mesh(new T.CylinderGeometry(0.55, 0.55, 0.4, 18), tyre, g); w.rotation.x = PI / 2; w.position.set(a, 0.55, b); const hb = mesh(new T.CylinderGeometry(0.26, 0.26, 0.44, 14), white, g); hb.rotation.x = PI / 2; hb.position.copy(w.position); } box(0.2, 0.35, 2.5, 2.6, 0.8, 0, steel, g); box(5.1, 0.12, 2.5, 0, 0.62, 0, steel, g); for (const b of [-0.8, 0.8]) box(0.08, 0.28, 0.4, 2.54, 1.5, b, white, g); for (let q = 0; q < 4; q++) box(0.08, 0.7, 2.3, -2.3 + q * 0.75, 2.4, 0, steel, g); box(2.4, 0.08, 2.3, -1.2, 2.75, 0, steel, g); }
+  for (const x of [-26, 14, 56]) { const o = mesh(new T.CylinderGeometry(0.2, 0.3, 20, 10), steel, apron); o.position.set(x, 3, -38); for (const q of [-1.1, 0, 1.1]) { const f = box(0.9, 0.7, 0.35, x + q, 13.1, -37.7, dark, apron); f.rotation.x = 0.5; } box(3.6, 0.16, 0.3, x, 12.7, -38, steel, apron); box(1, 1.8, 1, x, -6.1, -38, paint(0x3d4a34), apron); }
+  const fogG = new T.Fog(0xcbbfae, 70, 420);
 
   // ---- camera moves
   const orbit = (az, el, dist, x, y, z) => { const a = az * PI / 180, e = el * PI / 180; cam.position.set(x + dist * Math.cos(e) * Math.cos(a), y + dist * Math.sin(e), z + dist * Math.cos(e) * Math.sin(a)); cam.lookAt(x, y, z); };
@@ -301,6 +311,9 @@
   const out = (k) => 1 - Math.pow(1 - clamp(k), 2.4);
   const back = (k) => { k = clamp(k); const c = 2.2; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
   const crewWins = []; plane.traverse((o) => { if (o.userData.win) crewWins.push(o); });
+  // cue('word', shot): the second that word is spoken in that shot. Actions start on the word that names them.
+  const cue = (w, shot) => { const c = (window.CUES || []).find((q) => q[0].startsWith(w) && q[2] === shot); if (!c) throw new Error(`cue: "${w}" is not in line ${shot + 1} of the script`); return c[1] - S[shot]; };
+  const C = { rocket: cue('রকেট', 1), belly: cue('পেটের', 1), inflate: cue('ফুলিয়ে', 2), inside: cue('ভেতরে', 3), wide: cue('সাড়ে', 3), stuck: cue('ঢোকে', 4), nose: cue('নাকটাই', 5), open: cue('খুলে', 5), shut: cue('একটা', 6) };
   const morphs = []; plane.traverse((o) => { if (o.isMesh && o.geometry.morphAttributes.position) { o.updateMorphTargets(); morphs.push(o); } });
   const cargo = (x, y, z, ry, onCart) => { rocket.visible = true; rocket.position.set(x, y, z); rocket.rotation.y = ry; cart.visible = onCart; if (onCart) { cart.position.set(x, 0, z); cart.rotation.y = ry; bed.position.y = y - 3.6; posts.forEach((p) => { const h = Math.max(0.1, y - 3.8 + 5.5); p.scale.y = h; p.position.y = -5.5 + h / 2; }); } };
   const ringAt = (q, x, y, z, rad, f, face) => { const r = rings[q]; r.visible = f > 0; r.position.set(x, y, z); r.scale.setScalar(rad); r.rotation.y = face; r.children.forEach((c) => { c.material.opacity = c.userData.o * f; }); };
@@ -314,18 +327,18 @@
     props.forEach((p, q) => { p.rotation.x = air ? t * 31 + q : 0.5 + q; });
     if (air) { plane.position.y = 0.35 * Math.sin(t * 1.3); plane.rotation.x = 0.03 * Math.sin(t * 0.9 + 1); }
     let slim = i < 2 ? 1 : 0;
-    if (!air) poseCrew(t, u);
+    if (!air) poseCrew(t, u); blow(t, i === 6 && u > C.shut - 0.3);
     const drift = 0.5 * Math.sin(t * 1.7), drift2 = 0.4 * Math.sin(t * 1.1 + 2);
-    if (i === 0) { cargo(15, -2.9, 13, 0.0, true); orbit(lerp(74, 47, out(k)) + drift, lerp(17, 7, out(k)), lerp(78, 60, out(k)), 13, -1.2, 7); }
-    if (i === 1) { const m = ease(u / 0.9); cargo(lerp(40, 27, m), lerp(-2.9, -2.4, m), 0, 0, true); orbit(lerp(34, 60, out(k)) + drift, lerp(12, 5, out(k)), lerp(62, 50, out(k)), 21, -1.6, 0);
-      const a = u - 0.85; if (a > 0) { const f = clamp(a / 0.2) * (0.8 + 0.2 * Math.sin(a * 11)); ringAt(0, 23, -2.4, 0, lerp(6, 3.35, ease(a / 0.45)), f, PI / 2); if (a > 0.45) ringAt(1, 14.5, -2.5, 0, lerp(4.5, 2.35, ease((a - 0.45) / 0.45)), f * clamp((a - 0.45) / 0.2), PI / 2); } }
-    if (i === 2) { slim = 1 - back((u - 0.55) / 0.75); orbit(lerp(58, 38, k) + drift, lerp(5, 13, k), lerp(78, 70, k), 9, 0, 0);
-      for (let q = 0; q < 3; q++) { const a = u - 0.7 - q * 0.16; if (a > 0 && a < 0.8) ringAt(q, 6 - q * 5, 0.6, 0, lerp(3, 10, ease(a / 0.8)), 1 - a / 0.8, PI / 2); } }
-    if (i === 3) { cargo(0, 0.85, 0, 0, false); orbit(lerp(102, 78, k), lerp(9, 15, k), lerp(92, 62, out(k)), 1, 1, 0); xHull.uniforms.sweep.value = lerp(26, -30, ease(u / 1.4)); }
-    if (i === 4) { const hit = 0.75, a = u < hit ? Math.pow(u / hit, 2) : 1 - 0.22 * Math.sin(clamp((u - hit) / 0.45) * PI) ; cargo(-8.7, 0.4, lerp(24, 13.6, a), PI / 2, true); cam.fov = 38;
-      orbit(lerp(24, 34, k) + drift, lerp(13, 17, k), lerp(58, 47, k), -6.5, -0.4, 9); if (u > hit) { const q = Math.exp(-(u - hit) * 7) * 0.55; cam.position.y += q * Math.sin(u * 70); cam.position.x += q * Math.cos(u * 61); ringAt(0, -8.75, -0.6, 4.4, 1.9, clamp((u - hit) / 0.15) * (0.8 + 0.2 * Math.sin(u * 12)), 0); } }
-    if (i === 5) { const o = ease((u - 0.15) / 1.0), r = ease((u - 1.0) / (len - 1.3)); nose.rotation.y = o * 1.92; cargo(lerp(27, 1.5, r), 0.85, 0, 0, r < 0.55); if (r >= 0.55) cart.visible = false; orbit(lerp(32, 48, k) + drift * 0.5, lerp(14, 20, k), lerp(68, 60, k), 13.5, 0.4, 0); }
-    if (i === 6) { const c = 1 - ease((u - 0.75) / 0.7), z = ease((u - 0.55) / 1.5); cargo(0, 0.85, 0, 0, false); door.rotation.x = -c * 1.75; rim.visible = c > 0.01; lamp.intensity = 90 * c; plane.rotation.x += lerp(0, 0.26, z); orbit(lerp(84, 48, ease(k)) + drift, lerp(11, 24, z), lerp(40, 96, z) + 4 * k, 1.5 * z, 1, 0); }
+    if (i === 0) { cargo(15, -2.9, 13, 0.0, true); orbit(lerp(74, 47, out(k)) + drift, lerp(27, 19, out(k)), lerp(86, 70, out(k)), 12, -1.5, 8); }
+    if (i === 1) { const m = ease(u / 0.9); cargo(lerp(40, 27, m), lerp(-2.9, -2.4, m), 0, 0, true); orbit(lerp(34, 60, out(k)) + drift, lerp(22, 15, out(k)), lerp(70, 58, out(k)), 20, -2, 3);
+      const a = u - C.rocket - 0.15; const a2 = u - C.belly; if (a > 0) { const f = clamp(a / 0.2) * (0.8 + 0.2 * Math.sin(a * 11)); ringAt(0, 23, -2.4, 0, lerp(6, 3.35, ease(a / 0.45)), f, PI / 2); if (a2 > 0) ringAt(1, 14.5, -2.5, 0, lerp(4.5, 2.35, ease(a2 / 0.45)), f * clamp(a2 / 0.2), PI / 2); } }
+    if (i === 2) { slim = 1 - back((u - C.inflate) / 0.75); orbit(lerp(58, 38, k) + drift, lerp(15, 21, k), lerp(84, 76, k), 8, -1.5, 4);
+      for (let q = 0; q < 3; q++) { const a = u - C.inflate - 0.1 - q * 0.16; if (a > 0 && a < 0.8) ringAt(q, 6 - q * 5, 0.6, 0, lerp(3, 10, ease(a / 0.8)), 1 - a / 0.8, PI / 2); } }
+    if (i === 3) { cargo(0, 0.85, 0, 0, false); orbit(lerp(102, 78, k), lerp(9, 15, k), lerp(92, 62, out(k)), 1, 1, 0); xHull.uniforms.sweep.value = lerp(26, -30, ease((u - C.inside + 0.1) / 1.2)); { const a = u - C.wide; if (a > 0) { const f = clamp(a / 0.2) * (0.85 + 0.15 * Math.sin(a * 11)); ringAt(0, 2, 1.15 + plane.position.y, 0, lerp(7, 4.2, ease(a / 0.45)), f, PI / 2); } } }
+    if (i === 4) { const hit = C.stuck, a = u < hit ? Math.pow(u / hit, 2) : 1 - 0.22 * Math.sin(clamp((u - hit) / 0.45) * PI) ; cargo(-8.7, 0.4, lerp(24, 13.6, a), PI / 2, true); cam.fov = 38;
+      orbit(lerp(24, 34, k) + drift, lerp(19, 23, k), lerp(62, 52, k), -6.5, -0.4, 9); if (u > hit) { const q = Math.exp(-(u - hit) * 7) * 0.55; cam.position.y += q * Math.sin(u * 70); cam.position.x += q * Math.cos(u * 61); ringAt(0, -8.75, -0.6, 4.4, 1.9, clamp((u - hit) / 0.15) * (0.8 + 0.2 * Math.sin(u * 12)), 0); } }
+    if (i === 5) { const o = ease((u - C.nose) / 0.75), r = ease((u - C.open - 0.05) / (len - C.open - 0.1)); nose.rotation.y = o * 1.92; cargo(lerp(27, 1.5, r), 0.85, 0, 0, r < 0.55); if (r >= 0.55) cart.visible = false; orbit(lerp(32, 48, k) + drift * 0.5, lerp(18, 24, k), lerp(76, 68, k), 13, -1, 3); }
+    if (i === 6) { const c = 1 - ease((u - C.shut + 0.85) / 0.7), z = ease((u - C.shut + 0.95) / 1.5); cargo(0, 0.85, 0, 0, false); door.rotation.x = -c * 1.75; rim.visible = c > 0.01; lamp.intensity = 90 * c; plane.rotation.x += lerp(0, 0.26, z); orbit(lerp(84, 48, ease(k)) + drift, lerp(11, 24, z), lerp(40, 96, z) + 4 * k, 1.5 * z, 1, 0); }
     morphs.forEach((o) => { o.morphTargetInfluences[0] = slim; }); tail.forEach((o) => { o.position.y = o.userData.y - 1.3 * slim; });
     hatch.visible = hatch.visible && slim < 0.3; floor.visible = slim < 0.5; crewWins.forEach((o) => { o.visible = slim > 0.4; }); label.visible = slim < 0.4 && i !== 3; rocket.children.forEach((o) => { if (o.userData.tag) o.visible = i !== 3; });
     cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);

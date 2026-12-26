@@ -11,7 +11,7 @@ const html = T.caps.map((c,i)=>{ const e=c.at(-1), w=c.slice(0,-1), s=w[0][1];
   const pill = w.length>1 && w[0][0][0]==='*' && w.at(-1)[0].endsWith('*');
   const sp = w.map(([x,at])=>`<span class="w ${x[0]==='*'&&!pill?'pill':pill?'':'txt'}" data-at="${at}">${x.replaceAll('*','')}</span>`).join('');
   return `  <div id="c${i}" class="clip fill cap" data-start="${s}" data-duration="${(e-s).toFixed(3)}" data-track-index="2" style="z-index:6"><div class="in${pill?' pill':''}">${sp}</div></div>`; }).join('\n');
-let h = fs.readFileSync('page.html','utf8').replace('CAPS',html).replace('<script src="assets/scene.js">',`<script>window.SHOTS=${JSON.stringify(T.shots)};</script>\n<script src="assets/scene.js">`);
+let h = fs.readFileSync('page.html','utf8').replace('CAPS',html).replace('<script src="assets/scene.js">',`<script>window.SHOTS=${JSON.stringify(T.shots)};window.CUES=${JSON.stringify(T.caps.flatMap((c)=>c.slice(0,-1).map(([w,t])=>[w.replaceAll('*',''),t,Math.max(0,T.shots.findLastIndex((x)=>x<=t))])))};</script>\n<script src="assets/scene.js">`);
 h = h.replace(/  document\.querySelectorAll\('\.cap'\).*\n/, `  document.querySelectorAll('.cap').forEach((c) => { tl.fromTo('#' + c.id + ' .in', { scale: 0.88 }, { scale: 1, duration: 0.12, ease: 'power2.out' }, +c.dataset.start);
     c.querySelectorAll('.w').forEach((w, i) => { if (i) tl.fromTo(w, { opacity: 0.38 }, { opacity: 1, duration: 0.08, ease: 'none' }, +w.dataset.at); }); });\n`);
 if (T.total) h = h.replaceAll('data-duration="20.000"', `data-duration="${T.total.toFixed(3)}"`).replaceAll('data-duration="20"', `data-duration="${T.total}"`).replace('{ t: 20, duration: 20,', `{ t: ${T.total}, duration: ${T.total},`).replace('19.999', String(T.total - 0.001));
