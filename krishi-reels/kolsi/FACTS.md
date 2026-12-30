@@ -1,0 +1,4 @@
+- Water moves through the pores when the soil is dry and slows when it is wet: Univ. of Arizona Extension az1911, https://extension.arizona.edu/sites/extension.arizona.edu/files/pubs/az1911-2021.pdf
+- Less loss to evaporation, water placed in the soil at the roots: NDSU Extension, https://www.ag.ndsu.edu/news/columns/dakota-gardener/dakota-gardener-olla-watering
+- Not used in the script: "60 to 70% water saved" (rests on one 2017 study). Works better in sandy soil, poorly in heavy clay.
+- Unglazed only, roots grow toward the pot: seen in search summaries of garden and extension guides, pages not opened in full.
